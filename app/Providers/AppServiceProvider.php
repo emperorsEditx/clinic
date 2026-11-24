@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models;
+use App\Support\Desktop\Desktop;
 use App\Support\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -60,7 +61,8 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        if ($this->app->isProduction()) {
+        // The desktop app is served over plain http on 127.0.0.1 by NativePHP's bundled PHP server.
+        if ($this->app->isProduction() && ! Desktop::running()) {
             URL::forceScheme('https');
         }
 
