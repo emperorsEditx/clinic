@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DesktopBackupController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\Laboratory\LabReportController;
 use App\Http\Controllers\Laboratory\LabRequestController;
@@ -123,6 +124,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+
+    // Desktop only (404 on the web/Docker deployment): backups, restore and the exit prompt.
+    Route::post('desktop/backups', [DesktopBackupController::class, 'store'])->name('desktop.backups.store');
+    Route::post('desktop/backups/folder', [DesktopBackupController::class, 'chooseFolder'])->name('desktop.backups.folder');
+    Route::post('desktop/restore/choose', [DesktopBackupController::class, 'chooseRestore'])->name('desktop.restore.choose');
+    Route::get('desktop/restore', [DesktopBackupController::class, 'confirmRestore'])->name('desktop.restore.confirm');
+    Route::post('desktop/restore', [DesktopBackupController::class, 'restore'])->name('desktop.restore');
+    Route::post('desktop/quit', [DesktopBackupController::class, 'quit'])->name('desktop.quit');
 
     Route::get('audit-log', [AuditLogController::class, 'index'])->name('audit.index');
 });

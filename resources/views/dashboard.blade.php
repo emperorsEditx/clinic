@@ -12,6 +12,22 @@
         </x-slot:actions>
     </x-page-header>
 
+    @if (\App\Support\Desktop\Desktop::running() && ($backups = app(\App\Support\Desktop\DesktopBackup::class))->overdue())
+        @php($lastBackup = $backups->lastBackupAt())
+        <div class="mb-6 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900" role="alert" data-backup-warning>
+            <x-icon name="warning" class="mt-0.5 size-4 shrink-0" />
+            <p>
+                {{ $lastBackup ? 'The last backup was made '.$lastBackup->diffForHumans().'.' : 'No backup has been made yet.' }}
+                If this laptop fails, data since then is lost.
+                @can('settings.manage')
+                    <a href="{{ route('settings.edit') }}#h-backups" class="font-medium underline">Back up now</a>
+                @else
+                    Choose <strong>Exit the app</strong> from your account menu and back up, or ask an administrator.
+                @endcan
+            </p>
+        </div>
+    @endif
+
     @if ($cards)
         <div class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             @foreach ($cards as $card)

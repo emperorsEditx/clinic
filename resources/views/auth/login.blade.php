@@ -5,6 +5,9 @@
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">{{ settings('clinic_name') }}</h1>
             <p class="mt-1 text-[13px] text-slate-500">Sign in to the clinic management system</p>
         </div>
+        @if (session('success'))
+            <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800" role="status">{{ session('success') }}</div>
+        @endif
         <div class="card p-6">
             <form method="POST" action="{{ route('login') }}" class="space-y-4">
                 @csrf

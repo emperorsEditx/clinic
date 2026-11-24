@@ -73,4 +73,24 @@
 
         <div class="flex justify-end"><button class="btn btn-primary">Save settings</button></div>
     </form>
+
+    @if (\App\Support\Desktop\Desktop::running())
+        @php($backups = app(\App\Support\Desktop\DesktopBackup::class))
+        @php($last = $backups->lastBackupAt())
+        <section class="card mt-6" aria-labelledby="h-backups">
+            <div class="card-header"><h2 id="h-backups" class="card-title">Backups</h2></div>
+            <div class="card-body space-y-4 text-[13px]">
+                <dl class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <div class="md:col-span-2"><dt class="text-slate-500">Backup folder</dt><dd class="mt-0.5 break-all font-mono text-slate-900">{{ $backups->folder() }}</dd></div>
+                    <div><dt class="text-slate-500">Last backup</dt><dd class="mt-0.5 {{ $backups->overdue() ? 'font-medium text-red-700' : 'text-slate-900' }}">{{ $last ? fmt_datetime($last).' ('.$last->diffForHumans().')' : 'Never' }}</dd></div>
+                </dl>
+                <p class="text-slate-600">The app backs up once a day (from 10:00, or as soon as it is opened after that) and keeps the newest {{ \App\Support\Desktop\DesktopBackup::KEEP }} backups. Choose a folder on a USB drive or another disk so a backup survives if this laptop fails.</p>
+                <div class="flex flex-wrap gap-2">
+                    <form method="POST" action="{{ route('desktop.backups.store') }}">@csrf<button class="btn btn-primary">Back up now</button></form>
+                    <form method="POST" action="{{ route('desktop.backups.folder') }}">@csrf<button class="btn btn-secondary">Choose backup folder…</button></form>
+                    <form method="POST" action="{{ route('desktop.restore.choose') }}">@csrf<button class="btn btn-secondary">Restore from a backup…</button></form>
+                </div>
+            </div>
+        </section>
+    @endif
 </x-layouts.app>

@@ -122,6 +122,9 @@
                 <div x-show="open" x-cloak x-transition.opacity class="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
                     <a href="{{ route('profile.edit') }}" class="flex items-center gap-2 px-4 py-2 text-[13px] text-slate-700 hover:bg-slate-50"><x-icon name="user" /> My profile</a>
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="flex w-full items-center gap-2 px-4 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50"><x-icon name="logout" /> Sign out</button></form>
+                    @if (\App\Support\Desktop\Desktop::running())
+                        <button type="button" class="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50" x-on:click="open = false; $dispatch('desktop-exit')"><x-icon name="x" /> Exit the app</button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -169,5 +172,39 @@
         </div>
     </div>
 </div>
+@if (\App\Support\Desktop\Desktop::running())
+{{-- Desktop exit prompt: offers a backup, then closes the app. Closing with the window's X skips it;
+     the daily catch-up backup and the dashboard warning cover that. --}}
+<div x-data="{
+        open: false, busy: false, error: '',
+        async post(url) {
+            const res = await fetch(url, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } });
+            const body = await res.json().catch(() => ({}));
+            if (! res.ok || body.ok === false) throw new Error(body.message || 'The request failed.');
+            return body;
+        },
+        async exit(backup) {
+            this.busy = true; this.error = '';
+            try {
+                if (backup) await this.post(@js(route('desktop.backups.store')));
+                await this.post(@js(route('desktop.quit')));
+            } catch (e) { this.error = e.message; this.busy = false; }
+        },
+     }"
+     x-on:desktop-exit.window="open = true; error = ''"
+     x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exit-title" x-on:keydown.escape.window="if (! busy) open = false">
+    <div class="fixed inset-0 bg-slate-900/40" x-on:click="if (! busy) open = false"></div>
+    <div class="card relative w-full max-w-md p-5 shadow-xl" x-trap.noscroll="open">
+        <h2 id="exit-title" class="text-[15px] font-semibold text-slate-900">Back up before closing?</h2>
+        <p class="mt-1 text-[13px] text-slate-600">A backup copies the clinic's data to the backup folder, so it can be restored if this laptop fails.</p>
+        <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert" x-show="error" x-text="error"></p>
+        <div class="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-secondary" x-on:click="open = false" :disabled="busy">Cancel</button>
+            <button type="button" class="btn btn-secondary" x-on:click="exit(false)" :disabled="busy">Exit without backup</button>
+            <button type="button" class="btn btn-primary" x-on:click="exit(true)" :disabled="busy" x-text="busy ? 'Working…' : 'Back up &amp; exit'"></button>
+        </div>
+    </div>
+</div>
+@endif
 </body>
 </html>
