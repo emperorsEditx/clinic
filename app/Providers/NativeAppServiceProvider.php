@@ -24,7 +24,10 @@ class NativeAppServiceProvider implements ProvidesPhpIni
             ->rememberState()
             ->hideMenu()
             ->showDevTools($devTools)
-            ->webPreferences(['devTools' => $devTools]);
+            // plugins: Chromium's built-in PDF viewer, so prescriptions, patient history and lab report
+            // previews (opened with target="_blank" in child windows that inherit these preferences)
+            // display and print instead of rendering blank. Downloads use Electron's native Save dialog.
+            ->webPreferences(['devTools' => $devTools, 'plugins' => true]);
     }
 
     public function phpIni(): array
