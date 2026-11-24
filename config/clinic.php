@@ -66,4 +66,8 @@ return [
 
     // Enable scheduled database + upload backups (spatie/laravel-backup). Requires mysqldump in the runtime.
     'backup_enabled' => (bool) env('BACKUP_ENABLED', false),
+
+    // Force desktop (offline, single-laptop) behaviour without the NativePHP runtime, e.g. for local testing.
+    // Under NativePHP this is detected automatically; the web/VPS deployment leaves it off.
+    'desktop' => (bool) env('CLINIC_DESKTOP', false),
 ];

@@ -38,10 +38,14 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Milliseconds to wait for a write lock before failing with "database is locked".
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 10000),
+            // e.g. "wal" for a file database. Left unset by default so :memory: test DBs are untouched.
+            'journal_mode' => env('DB_JOURNAL_MODE'),
+            'synchronous' => env('DB_SYNCHRONOUS'),
+            // IMMEDIATE takes the write lock at BEGIN so concurrent writers queue instead of deadlocking.
+            // Laravel only applies this on PHP 8.4+; on 8.3 PDO starts DEFERRED transactions.
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

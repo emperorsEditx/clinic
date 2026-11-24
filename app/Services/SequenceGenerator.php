@@ -5,33 +5,41 @@ namespace App\Services;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Generates gap-tolerant, collision-free document numbers using a locked counter row.
- * Must be called inside the caller's transaction so the number is rolled back with it.
+ * Generates gap-tolerant, collision-free document numbers from a counter row.
+ * Should be called inside the caller's transaction so the number is rolled back with it.
+ *
+ * The counter is incremented with a single atomic UPDATE before it is read. That UPDATE takes the
+ * row lock on MySQL and the database write lock on SQLite (where SELECT ... FOR UPDATE is a no-op),
+ * so two writers can never read the same value on either driver.
  */
 class SequenceGenerator
 {
+    /** Retries when SQLite reports "database is locked" (only effective when not already nested). */
+    private const ATTEMPTS = 3;
+
     public function next(string $name, string $period = 'all'): int
     {
         return DB::transaction(function () use ($name, $period) {
-            $row = DB::table('document_sequences')
-                ->where('name', $name)->where('period', $period)
-                ->lockForUpdate()->first();
+            $query = fn () => DB::table('document_sequences')->where('name', $name)->where('period', $period);
 
-            if (! $row) {
+            $updated = $query()->update([
+                'last_value' => DB::raw('last_value + 1'),
+                'updated_at' => now(),
+            ]);
+
+            if ($updated === 0) {
                 DB::table('document_sequences')->insertOrIgnore([
                     'name' => $name, 'period' => $period, 'last_value' => 0,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-                $row = DB::table('document_sequences')
-                    ->where('name', $name)->where('period', $period)
-                    ->lockForUpdate()->first();
+                $query()->update([
+                    'last_value' => DB::raw('last_value + 1'),
+                    'updated_at' => now(),
+                ]);
             }
 
-            $next = $row->last_value + 1;
-            DB::table('document_sequences')->where('id', $row->id)->update(['last_value' => $next, 'updated_at' => now()]);
-
-            return $next;
-        });
+            return (int) $query()->value('last_value');
+        }, self::ATTEMPTS);
     }
 
     /** e.g. RX-2026-000123 */
