@@ -231,6 +231,9 @@ return [
     /**
      * The queue workers that get auto-started on your application start.
      */
+    // Clinic: NativePHP starts this as a persistent child process (restarted if it dies) on the
+    // "database" queue in the app's SQLite file. The only queued work is the in-app lab notifications,
+    // so one small worker is enough. The VPS keeps its own QUEUE_CONNECTION and worker.
     'queue_workers' => [
         'default' => [
             'queues' => ['default'],
