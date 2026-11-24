@@ -22,3 +22,6 @@ tests
 docker-compose*.yml
 *.md
 !README.md
+
+# NativePHP desktop (not used by the web image)
+nativephp
