@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RedirectToFirstRunSetup;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\Desktop\FirstRunSetup;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,13 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
-        $middleware->web(append: [SecurityHeaders::class, EnsureUserIsActive::class]);
+        $middleware->web(append: [SecurityHeaders::class, EnsureUserIsActive::class, RedirectToFirstRunSetup::class]);
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        // Desktop: until the first administrator exists, guests go to the first-run setup screen.
+        $middleware->redirectGuestsTo(fn () => route(FirstRunSetup::required() ? 'setup' : 'login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

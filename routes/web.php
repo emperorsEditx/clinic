@@ -3,6 +3,7 @@
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FollowUpController;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store'])->middleware('throttle:login');
+
+    // Desktop first-run setup (404 on the web deployment and once any user exists).
+    Route::get('setup', [SetupController::class, 'create'])->name('setup');
+    Route::post('setup', [SetupController::class, 'store'])->name('setup.store')->middleware('throttle:login');
 });
 
 Route::middleware('auth')->group(function () {
