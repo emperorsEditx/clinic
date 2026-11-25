@@ -10,6 +10,25 @@ image, the queue and scheduler containers, and spatie/laravel-backup. Desktop-on
 only when the app runs inside NativePHP (or when `CLINIC_DESKTOP=true` is set for local testing). See
 `App\Support\Desktop\Desktop::running()`.
 
+## Installer or launcher?
+
+There are two desktop builds of the same app. This page is about the **installer**. The **portable launcher** is
+described in [LAUNCHER.md](LAUNCHER.md).
+
+|                         | Installer (NativePHP)                         | Portable launcher                            |
+|-------------------------|-----------------------------------------------|----------------------------------------------|
+| Build command           | `composer desktop:build`                      | `composer launcher:build`                    |
+| The clinic gets         | An installer                                  | One exe that is copied and started           |
+| Window                  | Electron, bundled                             | Microsoft Edge, already part of Windows      |
+| Size                    | About 145 MB                                  | Target under 80 MB (not measured yet)        |
+| Data                    | `%APPDATA%`                                   | `%LOCALAPPDATA%\ClinicMS\data`               |
+| Save, print, folder box | Native windows                                | Edge's own download and print, typed folder  |
+| Updates                 | Run the new installer                         | Exit, then start the new exe                 |
+
+Use the launcher for old or small PCs (4 GB RAM, slow disk) and where nothing may be installed. Use the installer
+where native dialogs matter or Edge is missing. The two keep **separate data**. Move between them with a backup and
+a restore.
+
 ## How the desktop app differs from the web deployment
 
 | Area           | Web / VPS                                 | Desktop                                                                                       |
