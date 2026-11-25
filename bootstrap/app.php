@@ -14,7 +14,7 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -42,3 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
         );
         $exceptions->dontFlash(['current_password', 'password', 'password_confirmation']);
     })->create();
+
+// Portable launcher only (no-op elsewhere): its APP_*_CACHE variables are C:\... paths.
+Desktop::allowDriveLetterCachePaths($app);
+
+return $app;

@@ -2,6 +2,9 @@
 
 namespace App\Support\Desktop;
 
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Env;
+
 /**
  * Single switch for desktop-only behaviour. The web/Docker deployment never enables it.
  *
@@ -67,6 +70,23 @@ final class Desktop
         }
 
         return rtrim($root, '\\/').($path !== '' ? DIRECTORY_SEPARATOR.ltrim($path, '\\/') : '');
+    }
+
+    /**
+     * Laravel treats an APP_*_CACHE value as absolute only when it starts with a slash, so the launcher's
+     * C:\... paths would end up inside the (replaceable) app folder. Runs before configuration is loaded,
+     * hence the direct environment check; NativePHP and the web deployment keep Laravel's own behaviour.
+     */
+    public static function allowDriveLetterCachePaths(Application $app): void
+    {
+        if (Env::get('CLINIC_DESKTOP_MODE') !== self::MODE_LAUNCHER) {
+            return;
+        }
+
+        foreach ([...range('A', 'Z'), ...range('a', 'z')] as $drive) {
+            $app->addAbsoluteCachePathPrefix($drive.':\\');
+            $app->addAbsoluteCachePathPrefix($drive.':/');
+        }
     }
 
     /**

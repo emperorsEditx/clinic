@@ -17,7 +17,12 @@ Artisan::command('clinic:daily-maintenance', function (MedicationService $medica
     $this->info("Medication courses completed: $completed; follow-ups marked missed: $missed");
 })->purpose('Complete elapsed medication courses and close stale follow-ups');
 
-Artisan::command('clinic:desktop-backup {--force : Back up even if a backup was already made today}', function (DesktopBackup $backups) {
+Artisan::command('clinic:desktop-backup {--force : Back up even if a backup was already made today} {--folder : Only print the backup folder, for the launcher tray menu}', function (DesktopBackup $backups) {
+    if ($this->option('folder')) {
+        $this->line($backups->folder());
+
+        return 0;
+    }
     if (! $this->option('force') && $backups->backedUpToday()) {
         $this->info('A backup was already made today.');
 

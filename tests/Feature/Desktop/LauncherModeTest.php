@@ -7,6 +7,7 @@ use App\Support\Desktop\Desktop;
 use App\Support\Desktop\DesktopBackup;
 use App\Support\Desktop\LauncherKey;
 use App\Support\Settings;
+use Illuminate\Foundation\Application;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -303,6 +304,37 @@ class LauncherModeTest extends TestCase
             ->assertJson(['ok' => true, 'launcher' => true]);
 
         $this->assertFileExists($this->data.DIRECTORY_SEPARATOR.Desktop::SHUTDOWN_FILE);
+    }
+
+    public function test_the_tray_can_ask_for_the_backup_folder_without_making_a_backup(): void
+    {
+        $this->artisan('clinic:desktop-backup', ['--folder' => true])->expectsOutput($this->folder)->assertSuccessful();
+
+        $this->assertSame([], File::files($this->folder));
+    }
+
+    public function test_drive_letter_cache_paths_are_absolute_in_launcher_mode_only(): void
+    {
+        $path = 'C:\\ClinicMS\\data\\cache\\config.php';
+        $saved = array_intersect_key($_SERVER, ['CLINIC_DESKTOP_MODE' => 1, 'APP_CONFIG_CACHE' => 1]);
+
+        try {
+            unset($_SERVER['CLINIC_DESKTOP_MODE']);
+            $_SERVER['APP_CONFIG_CACHE'] = $path;
+
+            $web = new Application(base_path());
+            Desktop::allowDriveLetterCachePaths($web);
+            $this->assertNotSame($path, $web->getCachedConfigPath());
+
+            $_SERVER['CLINIC_DESKTOP_MODE'] = 'launcher';
+            $launcher = new Application(base_path());
+            Desktop::allowDriveLetterCachePaths($launcher);
+            $this->assertSame($path, $launcher->getCachedConfigPath());
+        } finally {
+            unset($_SERVER['CLINIC_DESKTOP_MODE'], $_SERVER['APP_CONFIG_CACHE']);
+            $_SERVER = $saved + $_SERVER;
+            Application::setInstance($this->app);
+        }
     }
 
     private function backups(): DesktopBackup
