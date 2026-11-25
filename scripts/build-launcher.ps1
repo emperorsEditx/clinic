@@ -121,8 +121,8 @@ if ($Version.Length -gt 32 -or $Version -notmatch '^\d{1,4}(\.\d{1,4}){1,3}(-[0-
     throw "Version '$Version' is not usable. Use numbers such as 1.2.0 or 1.2.0-beta.1."
 }
 
-$git = Find-Tool 'git'; $composer = Find-Tool 'composer.bat'; $npm = Find-Tool 'npm.cmd'
-foreach ($tool in @(@('git', $git), @('composer', $composer), @('npm', $npm))) {
+$git = Find-Tool 'git'; $composer = Find-Tool 'composer.bat'; $npm = Find-Tool 'npm.cmd'; $php = Find-Tool 'php.exe'
+foreach ($tool in @(@('git', $git), @('composer', $composer), @('npm', $npm), @('php', $php))) {
     if (-not $tool[1]) { throw "$($tool[0]) is not on PATH." }
 }
 
@@ -273,11 +273,9 @@ $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'
 $env:GOPROXY = 'off'; $env:GOTOOLCHAIN = 'local'; $env:GOFLAGS = ''
 
 Write-Step 'Packing the payload'
-Push-Location $Launcher
-try {
-    $payloadHash = (& $Go run ./tools/mkpayload -stage $Stage -o payload/payload.zip | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $payloadHash -notmatch '^[0-9a-f]{64}$') { throw 'mkpayload failed.' }
-} finally { Pop-Location }
+# With PHP, not a Go helper: Smart App Control can refuse to run a program compiled a moment ago.
+$payloadHash = (& $php (Join-Path $Launcher 'tools\pack-payload.php') $Stage (Join-Path $Launcher 'payload\payload.zip') | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $payloadHash -notmatch '^[0-9a-f]{64}$') { throw 'pack-payload failed.' }
 if ((Get-Sha256 (Join-Path $Launcher 'payload\payload.zip')) -ne $payloadHash) { throw 'payload.zip does not match its hash.' }
 
 Write-Step 'Compiling'
