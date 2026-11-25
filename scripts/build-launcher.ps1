@@ -18,10 +18,14 @@ param(
     [string]$Go = '',
     # Folder that holds the Visual C++ runtime DLLs copied next to frankenphp.exe.
     [string]$VcRuntimeDir = (Join-Path $env:SystemRoot 'System32'),
-    # Code signing is skipped unless a certificate thumbprint is given and signtool.exe is found.
+    # Code signing is skipped unless one of these is given: the thumbprint of a certificate from a CA, or the two
+    # files of Azure Artifact Signing (Azure.CodeSigning.Dlib.dll, x64, and metadata.json). Both need signtool.exe.
     [string]$SignThumbprint = $env:CLINIC_SIGN_THUMBPRINT,
+    [string]$SignDlib = $env:CLINIC_SIGN_DLIB,
+    [string]$SignMetadata = $env:CLINIC_SIGN_METADATA,
     [string]$SignTool = 'signtool.exe',
-    [string]$TimestampUrl = 'http://timestamp.digicert.com',
+    # Default: DigiCert for a thumbprint, Microsoft for Artifact Signing.
+    [string]$TimestampUrl = '',
     # Stop after the app folder is staged; needs neither Go nor FrankenPHP.
     [switch]$StageOnly
 )
@@ -100,9 +104,21 @@ function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm
 function Test-ValidSignature([string]$Path) { (Get-AuthenticodeSignature -LiteralPath $Path).Status -eq 'Valid' }
 
 $CanSign = $false
+$SignWith = @()
 function Invoke-Sign([string[]]$Files) {
     if (-not $script:CanSign -or $Files.Count -eq 0) { return }
-    Invoke-Native $SignTool (@('sign', '/sha1', $SignThumbprint, '/fd', 'SHA256', '/tr', $TimestampUrl, '/td', 'SHA256') + $Files) $Root
+    Invoke-Native $SignTool (@('sign') + $script:SignWith + @('/fd', 'SHA256', '/tr', $TimestampUrl, '/td', 'SHA256') + $Files) $Root
+    foreach ($file in $Files) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $file
+        if ($signature.Status -ne 'Valid') { throw "$file is not validly signed: $($signature.StatusMessage)" }
+        # Without a timestamp the signature dies with the certificate: after three days with Artifact Signing.
+        if (-not $signature.TimeStamperCertificate) { throw "The signature of $file has no timestamp." }
+    }
+}
+
+# -Include cannot do this: Windows PowerShell ignores it together with -LiteralPath.
+function Get-Programs([string]$Dir) {
+    Get-ChildItem -LiteralPath $Dir -Recurse -File | Where-Object { $_.Extension -in '.exe', '.dll' }
 }
 
 function Find-Tool([string]$Name) {
@@ -153,9 +169,22 @@ if (-not $StageOnly) {
     $hash = Get-Sha256 $archive
     if ($hash -ne $Franken.Sha256) { throw "$archive has SHA-256 $hash, expected $($Franken.Sha256). Do not use it." }
 
-    if ($SignThumbprint) {
+    if ([bool]$SignDlib -ne [bool]$SignMetadata) { throw 'Azure Artifact Signing needs both -SignDlib and -SignMetadata.' }
+    if ($SignThumbprint -and $SignDlib) { throw 'Give a certificate thumbprint or the Artifact Signing files, not both.' }
+    if ($SignThumbprint -or $SignDlib) {
         $SignTool = Find-Tool $SignTool
-        if (-not $SignTool) { throw 'A signing certificate was given but signtool.exe was not found. Pass -SignTool.' }
+        if (-not $SignTool) { throw 'Code signing was asked for but signtool.exe was not found. Pass -SignTool.' }
+        if ($SignDlib) {
+            foreach ($path in $SignDlib, $SignMetadata) {
+                if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$path was not found." }
+            }
+            # Full paths, because signtool runs in the project folder.
+            $SignWith = @('/dlib', (Resolve-Path -LiteralPath $SignDlib).ProviderPath, '/dmdf', (Resolve-Path -LiteralPath $SignMetadata).ProviderPath)
+            if (-not $TimestampUrl) { $TimestampUrl = 'http://timestamp.acs.microsoft.com' }
+        } else {
+            $SignWith = @('/sha1', $SignThumbprint)
+            if (-not $TimestampUrl) { $TimestampUrl = 'http://timestamp.digicert.com' }
+        }
         $CanSign = $true
     }
 }
@@ -263,8 +292,8 @@ foreach ($dll in $VcRuntime) {
 }
 if ($CanSign) {
     Write-Step 'Signing the bundled programs'
-    $unsigned = @(Get-ChildItem -LiteralPath $Bin -Recurse -File -Include '*.exe', '*.dll' | Where-Object { -not (Test-ValidSignature $_.FullName) })
-    Invoke-Sign @($unsigned | ForEach-Object { $_.FullName })
+    # Files that already carry a valid signature (Microsoft's runtime) keep it.
+    Invoke-Sign @(Get-Programs $Bin | Where-Object { -not (Test-ValidSignature $_.FullName) } | ForEach-Object { $_.FullName })
 }
 
 # ---- Pack and compile.

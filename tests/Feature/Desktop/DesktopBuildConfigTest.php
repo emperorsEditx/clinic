@@ -97,6 +97,16 @@ class DesktopBuildConfigTest extends TestCase
         $this->assertStringContainsString('livewire-dispatcher.js', $script);
     }
 
+    public function test_the_launcher_build_signs_programs_only_and_checks_the_result(): void
+    {
+        $script = File::get(base_path('scripts/build-launcher.ps1'));
+
+        // Windows PowerShell ignores -Include with -LiteralPath, so signtool would also be given text files.
+        $this->assertDoesNotMatchRegularExpression('/-LiteralPath\b.*\s-Include\b/', $script);
+        $this->assertStringContainsString("Extension -in '.exe', '.dll'", $script);
+        $this->assertStringContainsString('TimeStamperCertificate', $script);
+    }
+
     public function test_the_prebuild_step_compiles_the_front_end(): void
     {
         $this->assertContains('npm run build', config('nativephp.prebuild'));
