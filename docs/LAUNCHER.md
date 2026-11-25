@@ -105,9 +105,19 @@ themselves. Prices and rules are from Microsoft's pages, read on 25 November 202
 |----------------|---------------------------------------------------------|----------------------------------|
 | Cost           | about 10 USD a month                                    | about 150 to 300 USD a year      |
 | Companies      | US, Canada, EU, UK; the second page lists eight more countries | worldwide                 |
-| Persons        | US and Canada only                                      | ask the CA                       |
+| Persons        | US and Canada only                                      | an IV certificate, see below     |
 | Key            | kept by Microsoft                                       | on a USB token or in a cloud HSM |
 | Identity check | 1 to 30 business days, or longer                        | ask the CA                       |
+
+The publisher of ClinicMS is a person. In the US or Canada, use Artifact Signing. Anywhere else, buy an IV
+(individual) certificate from a CA, for example [SSL.com](https://www.ssl.com/products/software-integrity/code-signing/)
+(read on 25 November 2026; it showed no price or list of countries, so ask first):
+
+- No company and no business papers are needed. The person's verified name is shown as the publisher.
+- The key is on a hardware token or in a cloud HSM, such as SSL.com's eSigner. The build needs the certificate in the
+  Windows certificate store, where `signtool` can use it. Before paying for a cloud key, ask whether that works.
+
+For both routes:
 
 - Self-signed certificates do not help on a clinic's PC. EV certificates cost more and no longer skip SmartScreen.
 - SmartScreen can still warn at first with any certificate, until the publisher is known. Keep the same publisher.
