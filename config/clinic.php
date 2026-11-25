@@ -70,4 +70,15 @@ return [
     // Force desktop (offline, single-laptop) behaviour without the NativePHP runtime, e.g. for local testing.
     // Under NativePHP this is detected automatically; the web/VPS deployment leaves it off.
     'desktop' => (bool) env('CLINIC_DESKTOP', false),
+
+    // Portable launcher (ClinicMS.exe): CLINIC_DESKTOP_MODE=launcher. The launcher sets these as process
+    // environment variables; the web/VPS deployment and the NativePHP build never set them.
+    'desktop_mode' => env('CLINIC_DESKTOP_MODE'),
+
+    'launcher' => [
+        // %LOCALAPPDATA%\ClinicMS\data — holds database\, storage\, cache\, app.key and shutdown.request.
+        'data_path' => env('CLINIC_DATA_PATH'),
+        // Random secret per launch; the launcher opens /_launch?token=<secret> to get the session cookie.
+        'token' => env('CLINIC_LAUNCH_TOKEN'),
+    ],
 ];
