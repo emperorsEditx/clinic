@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ClinicSetting;
+use App\Support\Desktop\Desktop;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -82,6 +83,11 @@ class Settings
 
     public function logoUrl(): ?string
     {
+        // The launcher's app folder has no public/storage link, so /storage/... would be a 404.
+        if (Desktop::isLauncher() && $this->hasCustomLogo()) {
+            return $this->logoDataUri();
+        }
+
         $logo = $this->get('clinic_logo');
 
         return $logo && Storage::disk('public')->exists($logo)

@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -335,6 +336,19 @@ class LauncherModeTest extends TestCase
             $_SERVER = $saved + $_SERVER;
             Application::setInstance($this->app);
         }
+    }
+
+    public function test_a_custom_logo_is_embedded_because_there_is_no_storage_link(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('logos/custom.png', 'logo');
+        $settings = app(Settings::class);
+        $settings->set(['clinic_logo' => 'logos/custom.png']);
+
+        $this->assertStringEndsWith(';base64,'.base64_encode('logo'), $settings->logoUrl());
+
+        $settings->set(['clinic_logo' => null]);
+        $this->assertStringEndsWith('/assets/images/silver-line-logo.jpeg', $settings->logoUrl());
     }
 
     private function backups(): DesktopBackup
