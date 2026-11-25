@@ -150,6 +150,7 @@ class DesktopBackupController extends Controller
 
             return redirect()->route('desktop.restore.confirm')->with('error', $message);
         }
+        $this->deleteUpload($file);
 
         // The restored database has its own users and sessions: sign everyone out.
         Auth::guard('web')->logout();
@@ -251,6 +252,16 @@ class DesktopBackupController extends Controller
         File::ensureDirectoryExists($dir);
 
         return $request->file('upload')->move($dir, 'upload-'.Str::random(12).'.zip')->getPathname();
+    }
+
+    /** An uploaded copy holds patient data and is not needed once restored. Never touches the backup folder. */
+    private function deleteUpload(string $file): void
+    {
+        $dir = realpath(storage_path(self::UPLOAD_DIR));
+        $path = realpath($file);
+        if ($dir !== false && $path !== false && dirname($path) === $dir) {
+            File::delete($path);
+        }
     }
 
     private function desktopOnly(): void

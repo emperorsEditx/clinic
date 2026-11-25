@@ -263,6 +263,38 @@ class LauncherModeTest extends TestCase
         File::deleteDirectory(storage_path('framework/restore-uploads'));
     }
 
+    public function test_an_uploaded_backup_is_deleted_once_restored(): void
+    {
+        $admin = $this->admin();
+        $path = $this->backups()->create();
+        $dir = storage_path('framework/restore-uploads');
+        File::ensureDirectoryExists($dir);
+        $uploaded = $dir.DIRECTORY_SEPARATOR.'upload-test.zip';
+        File::copy($path, $uploaded);
+
+        try {
+            $this->launched()->actingAs($admin)->withSession(['desktop_restore_path' => $uploaded])
+                ->post(route('desktop.restore'), ['confirm' => '1'])
+                ->assertRedirect(route('login'));
+
+            $this->assertFileDoesNotExist($uploaded);
+        } finally {
+            File::deleteDirectory($dir);
+        }
+    }
+
+    public function test_a_restore_keeps_the_backup_in_the_backup_folder(): void
+    {
+        $admin = $this->admin();
+        $path = $this->backups()->create();
+
+        $this->launched()->actingAs($admin)->withSession(['desktop_restore_path' => $path])
+            ->post(route('desktop.restore'), ['confirm' => '1'])
+            ->assertRedirect(route('login'));
+
+        $this->assertFileExists($path);
+    }
+
     public function test_quit_asks_the_launcher_to_stop(): void
     {
         $this->launched()->actingAs($this->doctor())->withCredentials()
