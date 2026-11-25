@@ -152,12 +152,12 @@ func TestCleanOldKeepsDataAndCurrentVersion(t *testing.T) {
 func TestChildEnv(t *testing.T) {
 	l := testLayout(t)
 	outside := map[string]string{
-		"SystemRoot":    `C:\Windows`,
-		"TEMP":          `C:\Temp`,
-		"APP_KEY":       "stray",
-		"DB_CONNECTION": "mysql",
+		"SystemRoot":       `C:\Windows`,
+		"TEMP":             `C:\Temp`,
+		"APP_KEY":          "stray",
+		"DB_CONNECTION":    "mysql",
 		"PHP_INI_SCAN_DIR": `C:\stray`,
-		"PATH":          `C:\stray`,
+		"PATH":             `C:\stray`,
 	}
 	lookup := func(name string) (string, bool) { v, ok := outside[name]; return v, ok }
 	parse := func(key string) map[string]string {
