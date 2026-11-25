@@ -85,11 +85,50 @@
                     <div><dt class="text-slate-500">Last backup</dt><dd class="mt-0.5 {{ $backups->overdue() ? 'font-medium text-red-700' : 'text-slate-900' }}">{{ $last ? fmt_datetime($last).' ('.$last->diffForHumans().')' : 'Never' }}</dd></div>
                 </dl>
                 <p class="text-slate-600">The app backs up once a day (from 10:00, or as soon as it is opened after that) and keeps the newest {{ \App\Support\Desktop\DesktopBackup::KEEP }} backups. Choose a folder on a USB drive or another disk so a backup survives if this laptop fails.</p>
-                <div class="flex flex-wrap gap-2">
+                @if (\App\Support\Desktop\Desktop::isLauncher())
+                    {{-- Portable launcher: the browser window has no native dialogs, so type the folder and pick or upload the backup. --}}
+                    @php($available = $backups->available())
                     <form method="POST" action="{{ route('desktop.backups.store') }}">@csrf<button class="btn btn-primary">Back up now</button></form>
-                    <form method="POST" action="{{ route('desktop.backups.folder') }}">@csrf<button class="btn btn-secondary">Choose backup folder…</button></form>
-                    <form method="POST" action="{{ route('desktop.restore.choose') }}">@csrf<button class="btn btn-secondary">Restore from a backup…</button></form>
-                </div>
+                    <form method="POST" action="{{ route('desktop.backups.folder') }}" class="space-y-2">
+                        @csrf
+                        <label for="backup-folder" class="block font-medium text-slate-700">Backup folder</label>
+                        <div class="flex flex-wrap gap-2">
+                            <input id="backup-folder" name="folder" type="text" class="input min-w-0 flex-1 font-mono" maxlength="260" required value="{{ old('folder', $backups->folder()) }}" placeholder="E:\Clinic backups" aria-describedby="backup-folder-help">
+                            <button class="btn btn-secondary">Use this folder</button>
+                        </div>
+                        <p id="backup-folder-help" class="text-slate-500">The full path, for example <span class="font-mono">E:\Clinic backups</span>. The folder is created if it does not exist.</p>
+                        @error('folder')<p class="text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </form>
+                    <div class="space-y-2">
+                        <h3 class="font-medium text-slate-700">Restore from a backup</h3>
+                        <form method="POST" action="{{ route('desktop.restore.choose') }}" class="flex flex-wrap gap-2">
+                            @csrf
+                            <label for="restore-backup" class="sr-only">Backup to restore</label>
+                            <select id="restore-backup" name="backup" class="input min-w-0 flex-1" required @disabled($available === [])>
+                                @forelse ($available as $name => $path)
+                                    <option value="{{ $name }}">{{ $name }}</option>
+                                @empty
+                                    <option value="">No backups in the backup folder yet</option>
+                                @endforelse
+                            </select>
+                            <button class="btn btn-secondary" @disabled($available === [])>Restore this backup…</button>
+                        </form>
+                        <form method="POST" action="{{ route('desktop.restore.choose') }}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                            @csrf
+                            <label for="restore-upload" class="text-slate-600">Or a backup file from elsewhere:</label>
+                            <input id="restore-upload" name="upload" type="file" accept=".zip" required class="min-w-0 flex-1 text-[13px]">
+                            <button class="btn btn-secondary">Upload and restore…</button>
+                        </form>
+                        @error('backup')<p class="text-red-700" role="alert">{{ $message }}</p>@enderror
+                        @error('upload')<p class="text-red-700" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                @else
+                    <div class="flex flex-wrap gap-2">
+                        <form method="POST" action="{{ route('desktop.backups.store') }}">@csrf<button class="btn btn-primary">Back up now</button></form>
+                        <form method="POST" action="{{ route('desktop.backups.folder') }}">@csrf<button class="btn btn-secondary">Choose backup folder…</button></form>
+                        <form method="POST" action="{{ route('desktop.restore.choose') }}">@csrf<button class="btn btn-secondary">Restore from a backup…</button></form>
+                    </div>
+                @endif
             </div>
         </section>
     @endif

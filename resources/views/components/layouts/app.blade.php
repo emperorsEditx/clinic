@@ -176,7 +176,7 @@
 {{-- Desktop exit prompt: offers a backup, then closes the app. Closing with the window's X skips it;
      the daily catch-up backup and the dashboard warning cover that. --}}
 <div x-data="{
-        open: false, busy: false, error: '',
+        open: false, busy: false, error: '', stopped: false,
         async post(url) {
             const res = await fetch(url, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content } });
             const body = await res.json().catch(() => ({}));
@@ -187,14 +187,20 @@
             this.busy = true; this.error = '';
             try {
                 if (backup) await this.post(@js(route('desktop.backups.store')));
-                await this.post(@js(route('desktop.quit')));
+                const res = await this.post(@js(route('desktop.quit')));
+                // Portable launcher: the server is shutting down; a browser window cannot reliably close itself.
+                if (res.launcher) { this.stopped = true; this.busy = false; window.close(); }
             } catch (e) { this.error = e.message; this.busy = false; }
         },
      }"
      x-on:desktop-exit.window="open = true; error = ''"
-     x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exit-title" x-on:keydown.escape.window="if (! busy) open = false">
-    <div class="fixed inset-0 bg-slate-900/40" x-on:click="if (! busy) open = false"></div>
-    <div class="card relative w-full max-w-md p-5 shadow-xl" x-trap.noscroll="open">
+     x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exit-title" x-on:keydown.escape.window="if (! busy && ! stopped) open = false">
+    <div class="fixed inset-0 bg-slate-900/40" x-on:click="if (! busy && ! stopped) open = false"></div>
+    <div class="card relative w-full max-w-md p-5 shadow-xl" x-show="stopped">
+        <h2 class="text-[15px] font-semibold text-slate-900">The app has stopped</h2>
+        <p class="mt-1 text-[13px] text-slate-600">You can close this window. Open Clinic Management System from its desktop shortcut to start it again.</p>
+    </div>
+    <div class="card relative w-full max-w-md p-5 shadow-xl" x-show="! stopped" x-trap.noscroll="open && ! stopped">
         <h2 id="exit-title" class="text-[15px] font-semibold text-slate-900">Back up before closing?</h2>
         <p class="mt-1 text-[13px] text-slate-600">A backup copies the clinic's data to the backup folder, so it can be restored if this laptop fails.</p>
         <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert" x-show="error" x-text="error"></p>

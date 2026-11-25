@@ -7,11 +7,15 @@ use App\Support\Desktop\BackupException;
 use App\Support\Desktop\Desktop;
 use App\Support\Desktop\DesktopBackup;
 use App\Support\Settings;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Native\Desktop\Dialog;
 use Native\Desktop\Facades\App as NativeApp;
@@ -20,10 +24,18 @@ use Throwable;
 /**
  * Desktop-only backups: folder choice, back up now, restore and the exit prompt. Every action returns 404
  * on the web/Docker deployment, which keeps using spatie/laravel-backup.
+ *
+ * NativePHP mode uses native dialogs. Launcher mode (Edge --app) has none, so the folder is a typed path,
+ * a restore is picked from the backup folder's list or uploaded, and Exit asks the launcher to stop.
  */
 class DesktopBackupController extends Controller
 {
     private const SESSION_RESTORE = 'desktop_restore_path';
+
+    /** Uploaded backups wait here (outside storage/app, which a restore replaces) until confirmed. */
+    private const UPLOAD_DIR = 'framework/restore-uploads';
+
+    private const NOT_WRITABLE = 'That folder cannot be written to. Choose another one.';
 
     public function __construct(private readonly DesktopBackup $backups) {}
 
@@ -55,13 +67,17 @@ class DesktopBackupController extends Controller
         $this->desktopOnly();
         $this->authorizeManage($request);
 
-        $folder = Dialog::new()->title('Choose the backup folder')->defaultPath($this->backups->folder())
-            ->button('Use this folder')->folders()->open();
-        if (! is_string($folder) || $folder === '') {
-            return back();
+        if (Desktop::isLauncher()) {
+            $folder = $this->typedFolder($request);
+        } else {
+            $folder = Dialog::new()->title('Choose the backup folder')->defaultPath($this->backups->folder())
+                ->button('Use this folder')->folders()->open();
+            if (! is_string($folder) || $folder === '') {
+                return back();
+            }
         }
-        if (! is_dir($folder) || ! is_writable($folder)) {
-            return back()->with('error', 'That folder cannot be written to. Choose another one.');
+        if (! $this->writable($folder)) {
+            return back()->withInput()->with('error', self::NOT_WRITABLE);
         }
 
         $old = $this->backups->folder();
@@ -76,10 +92,14 @@ class DesktopBackupController extends Controller
         $this->desktopOnly();
         $this->authorizeManage($request);
 
-        $file = Dialog::new()->title('Choose a backup to restore')->defaultPath($this->backups->folder())
-            ->button('Restore this backup')->files()->filter('Clinic backup', ['zip'])->open();
-        if (! is_string($file) || $file === '') {
-            return back();
+        if (Desktop::isLauncher()) {
+            $file = $this->launcherRestoreFile($request);
+        } else {
+            $file = Dialog::new()->title('Choose a backup to restore')->defaultPath($this->backups->folder())
+                ->button('Restore this backup')->files()->filter('Clinic backup', ['zip'])->open();
+            if (! is_string($file) || $file === '') {
+                return back();
+            }
         }
 
         try {
@@ -144,9 +164,93 @@ class DesktopBackupController extends Controller
     public function quit(): JsonResponse
     {
         $this->desktopOnly();
+
+        if (Desktop::isLauncher()) {
+            // The launcher polls for this file, then stops PHP, its workers and the Edge window it opened.
+            $file = Desktop::dataPath(Desktop::SHUTDOWN_FILE);
+            if ($file === null || @file_put_contents($file, now()->toIso8601String()) === false) {
+                return response()->json(['ok' => false, 'message' => 'Could not ask the app to close. Use Exit in the tray icon menu.'], 500);
+            }
+
+            return response()->json(['ok' => true, 'launcher' => true]);
+        }
+
         NativeApp::quit();
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Launcher: the folder typed into the settings form, created if it does not exist yet. */
+    private function typedFolder(Request $request): string
+    {
+        $data = $request->validate([
+            'folder' => ['required', 'string', 'max:260', function (string $attribute, mixed $value, Closure $fail): void {
+                $value = trim((string) $value);
+                if (! self::isAbsolutePath($value)) {
+                    $fail('Enter the full path of the folder, for example E:\Clinic backups.');
+                } elseif (preg_match('~(^|[\\\\/])\.\.([\\\\/]|$)~', $value)) {
+                    $fail('The folder path cannot contain "..".');
+                }
+            }],
+        ], [], ['folder' => 'backup folder']);
+
+        $folder = trim($data['folder']);
+        // Keep "E:\" as the drive root; otherwise drop trailing separators.
+        if (! preg_match('~^[A-Za-z]:[\\\\/]$~', $folder) && $folder !== '/') {
+            $folder = rtrim($folder, '\\/');
+        }
+        if (! is_dir($folder)) {
+            @mkdir($folder, 0755, true);
+        }
+
+        return $folder;
+    }
+
+    /** A drive path (C:\... or C:/...), a network share (\\server\share...) or, off Windows, /path. */
+    private static function isAbsolutePath(string $path): bool
+    {
+        return (bool) preg_match('~^([A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+|/)~', $path);
+    }
+
+    /** is_writable() is unreliable on Windows (ACLs, USB drives), so write and delete a probe file. */
+    private function writable(string $folder): bool
+    {
+        if (! is_dir($folder)) {
+            return false;
+        }
+        $probe = rtrim($folder, '\\/').DIRECTORY_SEPARATOR.'.clinic-write-test-'.Str::random(8);
+        if (@file_put_contents($probe, 'ok') === false) {
+            return false;
+        }
+        @unlink($probe);
+
+        return true;
+    }
+
+    /** Launcher: a backup named from the backup folder's list, or an uploaded zip. */
+    private function launcherRestoreFile(Request $request): string
+    {
+        $available = $this->backups->available();
+        $request->validate([
+            'backup' => ['nullable', 'required_without:upload', 'string', Rule::in(array_keys($available))],
+            'upload' => ['nullable', 'required_without:backup', 'file', 'extensions:zip'],
+        ], [
+            'backup.required_without' => 'Choose a backup from the list or upload a backup file.',
+            'upload.required_without' => 'Choose a backup from the list or upload a backup file.',
+            'backup.in' => 'That backup is no longer in the backup folder.',
+            'upload.extensions' => 'Upload a clinic backup .zip file.',
+        ]);
+
+        if ($request->filled('backup')) {
+            return $available[$request->input('backup')];
+        }
+
+        // Keep only the latest upload: earlier ones were either restored or abandoned.
+        $dir = storage_path(self::UPLOAD_DIR);
+        File::deleteDirectory($dir);
+        File::ensureDirectoryExists($dir);
+
+        return $request->file('upload')->move($dir, 'upload-'.Str::random(12).'.zip')->getPathname();
     }
 
     private function desktopOnly(): void

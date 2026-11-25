@@ -121,6 +121,27 @@ class DesktopBackup
         return $zipPath;
     }
 
+    /**
+     * Backups in the backup folder, newest first, keyed by file name. The launcher's restore list offers
+     * only these names, so a request can never point the restore at another path.
+     *
+     * @return array<string, string> file name => full path
+     */
+    public function available(): array
+    {
+        $files = glob($this->folder().DIRECTORY_SEPARATOR.self::PATTERN) ?: [];
+        rsort($files); // names sort by timestamp
+
+        $list = [];
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                $list[basename($file)] = $file;
+            }
+        }
+
+        return $list;
+    }
+
     /** Keep the newest KEEP backups in the backup folder; delete older ones. */
     public function prune(): int
     {
