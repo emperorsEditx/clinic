@@ -20,7 +20,7 @@ described in [LAUNCHER.md](LAUNCHER.md).
 | Build command           | `composer desktop:build`                      | `composer launcher:build`                    |
 | The clinic gets         | An installer                                  | One exe that is copied and started           |
 | Window                  | Electron, bundled                             | Microsoft Edge, already part of Windows      |
-| Size                    | About 145 MB                                  | Target under 80 MB (not measured yet)        |
+| Size                    | About 145 MB                                  | 73.9 MB                                      |
 | Data                    | `%APPDATA%`                                   | `%LOCALAPPDATA%\ClinicMS\data`               |
 | Save, print, folder box | Native windows                                | Edge's own download and print, typed folder  |
 | Updates                 | Run the new installer                         | Exit, then start the new exe                 |

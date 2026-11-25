@@ -14,9 +14,21 @@ PHP code asks `App\Support\Desktop\Desktop::isLauncher()` whether it runs here. 
 
 Target: Windows 10/11, 64-bit, 4 GB RAM, slow disk, no internet. Windows 7 and 8 are not supported.
 
-> **Status.** The targets (exe under about 80 MB, idle RAM under about 150 MB without Edge, second launch under
-> 5 seconds) have **not been measured yet**, and the exe has not been tried on a clean Windows PC. See
-> [Known limits](#known-limits) and [Checks before a release](#checks-before-a-release).
+> **Status.** Version 1.0.0 was built and started on the development PC (Windows 11, 25 November 2026). It has **not
+> been tried on a clean Windows PC**, on Windows 10, or on a slow disk with 4 GB RAM. Nobody has clicked through the
+> app in it yet. See [Known limits](#known-limits) and [Checks before a release](#checks-before-a-release).
+
+| Measured (RAM after 1.5 to 2 minutes idle) | Target | Result |
+|---|---|---|
+| Exe size | under 80 MB | 73.9 MB |
+| First start, no data | none | 50 s (6 s unpacking, 41 s creating the database, 3 s server) |
+| Second start | under 5 s | 1.6 s, with the files still in the Windows file cache |
+| Idle RAM without Edge, working set | under 150 MB | **about 169 MB after a second start, 244 MB after a first: over the target** |
+| Idle RAM without Edge, private part | (same) | about 70 to 74 MB |
+
+The working set counts pages of program files that Windows can drop when memory is needed, and counts DLLs shared
+by two processes twice. The private part is memory that only this program uses. An idle PC with 4 GB RAM was not
+tested.
 
 ## Build machine prerequisites
 
@@ -75,6 +87,12 @@ Set `CLINIC_SIGN_THUMBPRINT` (or pass `-SignThumbprint`) and have `signtool.exe`
 Without a certificate the exe is unsigned. Windows SmartScreen will warn, and **Smart App Control can block it
 completely**, with no "run anyway" button. A certificate is strongly recommended. Do not tell a clinic to turn the
 protection off.
+
+Signing only the exe may not be enough. It carries 38 programs and DLLs, and 35 of them are unsigned, because
+FrankenPHP ships them that way. On the development PC, with Smart App Control on, the exe itself started, but Windows
+blocked `php_mbstring.dll` once, during the first start. The start went on without it, and later processes loaded it.
+If `php_pdo_sqlite.dll` or `php_openssl.dll` were blocked instead, the clinic would probably not start. The build
+script does not sign the bundled files. This must be settled before the exe goes to a PC with Smart App Control.
 
 ## What the clinic does
 
@@ -152,6 +170,8 @@ The launcher writes nothing else that must be removed: no service, no registry e
 | Problem                                | What to do                                                                  |
 |----------------------------------------|-----------------------------------------------------------------------------|
 | "The clinic could not start."          | Read `launcher.log`, then `server.log` and `php.log` in the log folder      |
+| `php.log`: "An Application Control policy has blocked this file" | Smart App Control. See [Code signing](#code-signing) |
+| The first start takes a minute or more | Normal. It unpacks and creates the database. Later starts are quick         |
 | "No web browser could be opened."      | Install Microsoft Edge                                                      |
 | Nothing happens, or Windows blocks it  | The exe is unsigned. See [Code signing](#code-signing)                      |
 | 403 page                               | It was opened in another browser. Use Open in the tray                      |
@@ -191,5 +211,5 @@ On a clean Windows 10 PC without developer tools:
 - A backup larger than 20 MB cannot be uploaded. Pick it from the folder list.
 - An uploaded backup that is never restored stays on disk until the next upload.
 - Windows user names with non-English letters are not tested. Folder paths with `"`, `$` or `{` do not work.
-- Unsigned exe: see [Code signing](#code-signing).
+- The exe and most files inside it are unsigned: see [Code signing](#code-signing).
 - FrankenPHP 1.13.6 bundles PHP 8.5, while the build machine and the PHPUnit run use PHP 8.3.
