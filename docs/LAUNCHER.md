@@ -83,16 +83,50 @@ inside `build\launcher`.
 
 ### Code signing
 
-Set `CLINIC_SIGN_THUMBPRINT` (or pass `-SignThumbprint`) and have `signtool.exe` on `PATH`, or pass `-SignTool`.
-Without a certificate the exe is unsigned. Windows SmartScreen will warn, and **Smart App Control can block it
+Without a certificate nothing is signed. Windows SmartScreen will warn, and **Smart App Control can block the program
 completely**, with no "run anyway" button. A certificate is strongly recommended. Do not tell a clinic to turn the
 protection off.
 
 Signing only the exe may not be enough. It carries 38 programs and DLLs, and 35 of them are unsigned, because
 FrankenPHP ships them that way. On the development PC, with Smart App Control on, the exe itself started, but Windows
 blocked `php_mbstring.dll` once, during the first start. The start went on without it, and later processes loaded it.
-If `php_pdo_sqlite.dll` or `php_openssl.dll` were blocked instead, the clinic would probably not start. The build
-script does not sign the bundled files. This must be settled before the exe goes to a PC with Smart App Control.
+If `php_pdo_sqlite.dll` or `php_openssl.dll` were blocked instead, the clinic would probably not start. So, when a
+certificate is given, the build script signs the 35 bundled files as well as the exe. It stops if a file it signed has
+no valid signature or no timestamp. **This has not been run with a real certificate yet.**
+
+#### Getting a certificate
+
+Both routes check the identity of the publisher, a company or a person. The owner has to do that and the payment
+themselves. Prices and rules are from Microsoft's pages, read on 25 November 2026
+([options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options),
+[Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart)).
+
+|                | Azure Artifact Signing                                  | OV certificate from a CA         |
+|----------------|---------------------------------------------------------|----------------------------------|
+| Cost           | about 10 USD a month                                    | about 150 to 300 USD a year      |
+| Companies      | US, Canada, EU, UK; the second page lists eight more countries | worldwide                 |
+| Persons        | US and Canada only                                      | ask the CA                       |
+| Key            | kept by Microsoft                                       | on a USB token or in a cloud HSM |
+| Identity check | 1 to 30 business days, or longer                        | ask the CA                       |
+
+- Self-signed certificates do not help on a clinic's PC. EV certificates cost more and no longer skip SmartScreen.
+- SmartScreen can still warn at first with any certificate, until the publisher is known. Keep the same publisher.
+- Smart App Control accepts only certificates from providers that Microsoft trusts. RSA and ECC both work
+  ([source](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control)).
+- Never commit a certificate, a key or a password.
+
+#### Signing the build
+
+The build machine needs `signtool.exe` from the Windows SDK, on `PATH` or passed with `-SignTool`. Nothing is needed
+on the clinic's PC. Give one of the two:
+
+- **Certificate from a CA:** set `CLINIC_SIGN_THUMBPRINT` or pass `-SignThumbprint`.
+- **Azure Artifact Signing:** set `CLINIC_SIGN_DLIB` and `CLINIC_SIGN_METADATA`, or pass `-SignDlib` (the x64
+  `Azure.CodeSigning.Dlib.dll`) and `-SignMetadata` (your `metadata.json`). Sign in to Azure first, for example with
+  the Azure CLI, as a user with the role *Artifact Signing Certificate Profile Signer*. What to install is on
+  [Microsoft's page](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations).
+
+The timestamp server needs internet during the build. `-TimestampUrl` changes it.
 
 ## What the clinic does
 
@@ -211,5 +245,5 @@ On a clean Windows 10 PC without developer tools:
 - A backup larger than 20 MB cannot be uploaded. Pick it from the folder list.
 - An uploaded backup that is never restored stays on disk until the next upload.
 - Windows user names with non-English letters are not tested. Folder paths with `"`, `$` or `{` do not work.
-- The exe and most files inside it are unsigned: see [Code signing](#code-signing).
+- The exe and most files inside it are unsigned until there is a certificate: see [Code signing](#code-signing).
 - FrankenPHP 1.13.6 bundles PHP 8.5, while the build machine and the PHPUnit run use PHP 8.3.
