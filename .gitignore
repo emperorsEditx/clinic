@@ -28,3 +28,9 @@ Thumbs.db
 
 # NativePHP desktop: downloaded PHP binaries and Electron build output
 /nativephp
+
+# Launcher: staged app, downloads and the built exe
+/build/launcher
+/dist
+/launcher/payload/payload.zip
+/launcher/*.syso

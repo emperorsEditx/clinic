@@ -37,11 +37,13 @@ class DesktopBuildConfigTest extends TestCase
             'bootstrap/cache/config.php', 'bootstrap/cache/routes-v7.php',
             'storage/logs/laravel.log', 'storage/app/private/lab-reports/cbc.pdf', 'storage/oauth-private.key',
             'database/database.sqlite', 'database/database.sqlite-wal', 'public/hot',
+            'launcher/config.go', 'scripts/build-launcher.ps1', 'dist/ClinicMS-1.0.0.exe', 'build/launcher/stage/app/artisan',
         ];
         $included = [
             'artisan', 'composer.json', 'app/Models/Patient.php', 'config/app.php', 'routes/web.php',
             'resources/views/dashboard.blade.php', 'public/index.php', 'public/build/manifest.json',
             'database/migrations/0001_01_01_000000_create_users_table.php', 'vendor/autoload.php',
+            'vendor/acme/package/dist/index.php', 'vendor/acme/package/scripts/run.php',
         ];
 
         $source = $this->work.'/src';
@@ -70,6 +72,29 @@ class DesktopBuildConfigTest extends TestCase
         $this->assertContains('@php artisan native:build win x64 --no-interaction', $scripts['desktop:build']);
         // A cached config would bake developer settings into the build, so it is cleared first.
         $this->assertContains('@php artisan config:clear --ansi', $scripts['desktop:build']);
+    }
+
+    public function test_composer_has_the_launcher_build_script(): void
+    {
+        $scripts = json_decode(File::get(base_path('composer.json')), true, flags: JSON_THROW_ON_ERROR)['scripts'];
+
+        $this->assertStringContainsString('scripts/build-launcher.ps1', implode(' ', $scripts['launcher:build']));
+        $this->assertFileExists(base_path('scripts/build-launcher.ps1'));
+    }
+
+    public function test_the_launcher_build_bundles_no_key_and_fails_closed(): void
+    {
+        $script = File::get(base_path('scripts/build-launcher.ps1'));
+
+        preg_match('/^\$EnvKeys = (.+?)\R\R/ms', $script, $match);
+        $this->assertNotEmpty($match);
+        preg_match_all("/'([A-Z_]+)'/", $match[1], $keys);
+        // LOG_* can hold webhook addresses, so it is narrower than the NativePHP list.
+        $this->assertSame([], array_diff($keys[1], DesktopBuilder::ALLOWED_KEYS));
+        $this->assertNotContains('APP_KEY', $keys[1]);
+        $this->assertStringContainsString("'CLINIC_DESKTOP_MODE=launcher'", $script);
+        // NativePHP reads this file on every full page, so the trimming must keep it.
+        $this->assertStringContainsString('livewire-dispatcher.js', $script);
     }
 
     public function test_the_prebuild_step_compiles_the_front_end(): void

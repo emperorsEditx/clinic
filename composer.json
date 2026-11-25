@@ -87,6 +87,10 @@
             "@php artisan config:clear --ansi",
             "@php artisan native:build win x64 --no-interaction"
         ],
+        "launcher:build": [
+            "Composer\\Config::disableProcessTimeout",
+            "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-launcher.ps1"
+        ],
         "native:dev": [
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -k -c \"#93c5fd,#c4b5fd\" \"php artisan native:run --no-interaction\" \"npm run dev\" --names=app,vite"

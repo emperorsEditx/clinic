@@ -133,6 +133,10 @@ return [
         // Clinic: development, deployment and documentation files.
         'tests',
         'docs',
+        // The other desktop build: its sources, build script and finished exe.
+        'launcher',
+        'scripts',
+        'dist',
         '*.md',
         'docker',
         'docker-*',
