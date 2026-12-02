@@ -201,7 +201,7 @@ class DesktopBackup
                 throw new BackupException('The database is busy. Close other windows and try again.');
             }
 
-            DB::purge($this->connection);
+            Desktop::purgeConnection($this->connection);
             $this->replaceFiles($work.DIRECTORY_SEPARATOR.'files');
 
             // A backup from an earlier version gets the newer migrations applied.

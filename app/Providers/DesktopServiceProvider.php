@@ -66,7 +66,7 @@ class DesktopServiceProvider extends ServiceProvider
         }
 
         config([$key => array_merge(config($key), Desktop::sqliteOptions())]);
-        DB::purge($connection);
+        Desktop::purgeConnection($connection);
     }
 
     /**

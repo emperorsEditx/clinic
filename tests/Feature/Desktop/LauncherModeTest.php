@@ -10,6 +10,7 @@ use App\Support\Settings;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -101,6 +102,36 @@ class LauncherModeTest extends TestCase
             'synchronous' => 'normal',
             'transaction_mode' => 'IMMEDIATE',
         ], Desktop::sqliteOptions());
+    }
+
+    /**
+     * The boot-time purge must not leave the database cache store on the old connection: a cache write
+     * inside a BEGIN IMMEDIATE transaction then waited on itself and first-run setup failed with
+     * "database is locked".
+     */
+    public function test_the_cache_store_follows_the_purged_connection(): void
+    {
+        config([
+            'cache.default' => 'database',
+            'database.default' => 'sqlite',
+            'database.connections.sqlite' => array_merge(config('database.connections.sqlite'), Desktop::sqliteOptions(), ['busy_timeout' => 500]),
+        ]);
+        DB::purge('sqlite');
+        app('cache')->forgetDriver('database');
+        app()->forgetInstance('cache.store');
+
+        $before = Cache::store()->getStore()->getConnection();
+        Desktop::purgeConnection('sqlite');
+
+        $this->assertNotSame($before, DB::connection('sqlite'));
+        $this->assertSame(DB::connection('sqlite'), Cache::store()->getStore()->getConnection());
+        $this->assertSame(DB::connection('sqlite'), app('cache.store')->getStore()->getConnection());
+
+        Cache::forever('clinic_settings.all', ['x']);
+        DB::transaction(function () {
+            app(Settings::class)->set(['clinic_name' => 'Purged']);
+        });
+        $this->assertSame('Purged', app(Settings::class)->get('clinic_name'));
     }
 
     public function test_app_key_is_created_once_and_never_changes(): void

@@ -4,6 +4,7 @@ namespace App\Support\Desktop;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Single switch for desktop-only behaviour. The web/Docker deployment never enables it.
@@ -94,6 +95,44 @@ final class Desktop
      *
      * @return array<string, mixed>
      */
+    /**
+     * Drops the given connection and every database cache store resolved on it.
+     *
+     * DB::purge alone leaves an already-built database cache store (and its lock store) holding the old
+     * Connection object, which then reconnects on its own. SQLite then sees two connections from one
+     * request: a transaction on the new one (BEGIN IMMEDIATE) blocks a cache write on the old one, and the
+     * request waits out busy_timeout and fails with "database is locked". First-run setup hit exactly that.
+     */
+    public static function purgeConnection(?string $connection = null): void
+    {
+        $connection ??= DB::getDefaultConnection();
+        DB::purge($connection);
+
+        if (! app()->resolved('cache')) {
+            return;
+        }
+
+        $stores = [];
+        foreach ((array) config('cache.stores') as $name => $store) {
+            if (($store['driver'] ?? null) !== 'database') {
+                continue;
+            }
+            $uses = [$store['connection'] ?? null, $store['lock_connection'] ?? null];
+            foreach ($uses as $used) {
+                if (($used ?? DB::getDefaultConnection()) === $connection) {
+                    $stores[] = $name;
+                    break;
+                }
+            }
+        }
+
+        if ($stores !== []) {
+            app('cache')->forgetDriver($stores);
+            // cache.store is a singleton holding the default repository.
+            app()->forgetInstance('cache.store');
+        }
+    }
+
     public static function sqliteOptions(): array
     {
         return [
