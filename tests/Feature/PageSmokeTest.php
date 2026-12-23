@@ -22,6 +22,7 @@ use App\Services\VisitService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -53,7 +54,7 @@ class PageSmokeTest extends TestCase
         $history->add($patient, 'medication', ['medicine_name' => 'Aspirin', 'dosage' => '75 mg', 'status' => 'current', 'prescribing_source' => 'Cardiologist'], $doctor);
         $history->add($patient, 'note', ['title' => 'Social history', 'notes' => 'Non-smoker'], $doctor);
 
-        $req = LaboratoryRequest::query()->first();
+        $req = LaboratoryRequest::query()->where('status', 'requested')->first();
         app(LaboratoryService::class)->upload($req->patient, UploadedFile::fake()->create('cbc.pdf', 40, 'application/pdf'), ['report_date' => today()->toDateString()], $lab, $req);
 
         $rx = Prescription::query()->where('status', 'finalized')->where('patient_id', $patient->id)->first();
@@ -84,6 +85,7 @@ class PageSmokeTest extends TestCase
             route('patients.history.changes', [$patient, 'medication', PatientMedication::query()->first()->id]),
             route('appointments.index'), route('appointments.index', ['status' => 'scheduled', 'from' => today()->subYear()->toDateString()]),
             route('appointments.create', ['patient' => $patient->id]),
+            route('appointments.token', Appointment::query()->where('status', 'scheduled')->first()),
             route('appointments.show', Appointment::query()->first()), route('appointments.edit', Appointment::query()->first()),
             route('visits.index'), route('visits.create', ['patient' => $patient->id]),
             route('consultations.index'), route('consultations.index', ['mine' => 1]),
@@ -102,15 +104,15 @@ class PageSmokeTest extends TestCase
         foreach ($tabs as $tab) {
             $urls[] = route('patients.show', [$patient, 'tab' => $tab]);
         }
-        foreach (Visit::query()->get() as $v) {
+        foreach ($this->sample(Visit::class) as $v) {
             $urls[] = route('visits.show', $v);
         }
-        foreach (Consultation::query()->get() as $c) {
+        foreach ($this->sample(Consultation::class) as $c) {
             $urls[] = route('consultations.show', $c);
             $urls[] = route('consultations.edit', $c);
             $urls[] = route('consultations.amend', $c);
         }
-        foreach (Prescription::query()->get() as $p) {
+        foreach ($this->sample(Prescription::class) as $p) {
             $urls[] = route('prescriptions.show', $p);
             $urls[] = route('prescriptions.edit', $p);
         }
@@ -122,6 +124,16 @@ class PageSmokeTest extends TestCase
         }
 
         return $urls;
+    }
+
+    /** The newest records plus one of every status; two months of near-identical demo pages add time, not coverage. */
+    private function sample(string $model): Collection
+    {
+        $statuses = $model::query()->distinct()->pluck('status')->map(fn ($s) => $s->value);
+
+        return $model::query()->latest('id')->limit(6)->get()
+            ->concat($statuses->map(fn ($s) => $model::query()->where('status', $s)->oldest('id')->first()))
+            ->unique('id');
     }
 
     public function test_every_page_renders_for_every_role(): void

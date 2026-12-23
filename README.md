@@ -11,9 +11,9 @@ reports with PDF/Excel export, and a full audit trail.
 |---|---|
 | **Patients** | Configurable permanent IDs (`PAT-2026-00001`), duplicate detection (name + phone/DOB), search by name/ID/phone, filters, archive & restore, print profile, full history PDF |
 | **Medical history** | Structured entries: current & historical conditions, previous diseases, surgeries, family history, allergies (type/severity), clinical notes; every change kept in a per-entry change log |
-| **Appointments & visits** | Slot-based booking with double-booking protection, status workflow, check-in creates a visit; walk-ins; every encounter is a separate, never-overwritten visit |
+| **Appointments & visits** | Slot-based booking with double-booking protection, daily token per doctor with a thermal slip (80 or 58 mm), status workflow, check-in creates a visit; walk-ins; every encounter is a separate, never-overwritten visit |
 | **Consultations** | Doctor workspace with the patient's allergies, history, medications, previous consultations, prescriptions and lab reports alongside; vitals with BMI; drafts; completion locks the record; corrections are tracked amendments (old/new values + reason) |
-| **Prescriptions** | Multiple medicines (catalogue search or custom), templates, copy from previous Rx, allergy warning, branded PDF; finalised prescriptions are immutable — amendments create a new version and supersede the old one |
+| **Prescriptions** | Multiple medicines (catalogue search or custom), templates, copy from previous Rx, allergy warning, full-page printable PDF (vitals, notes, tests, medicines, next visit) that opens on completion; finalised prescriptions are immutable — amendments create a new version and supersede the old one |
 | **Medication** | Per-medicine courses (start, days, expected end, status, reason); repeat prescriptions only by an authorising doctor, with reason and links to the source; other / intercurrent medication kept separate from clinic prescriptions |
 | **Laboratory** | Test catalogue, requests with priority, technician status workflow, PDF/JPG/PNG uploads (extension *and* content checked) on the private disk, authorised download/preview, doctor review |
 | **Dashboard** | Role-aware cards and lists: patients, appointments, waiting room, visits, pending labs, follow-ups, with date filters |
@@ -52,14 +52,26 @@ composer install
 cp .env.example .env && php artisan key:generate
 # set DB_* in .env, then:
 php artisan migrate --seed                       # roles, permissions, lab test catalogue
-php artisan db:seed --class=DemoSeeder           # optional demo data (password: "password")
 npm ci && npm run build
 php artisan storage:link
 php artisan serve
 ```
 
-Demo accounts (DemoSeeder only): `admin@clinic.test`, `doctor@clinic.test`, `reception@clinic.test`,
-`lab@clinic.test` — password `password`. To create a real first admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+### Demo data
+
+Use a separate database. Demo records cannot be removed later, and the seeder stops if the database already has patients
+or `APP_ENV` is `production`. In PowerShell, from the project folder:
+
+```powershell
+$env:DB_DATABASE = "clinic_demo"                 # only for this window; .env is not changed
+php artisan migrate --seed                       # answer "yes" to create the database
+php artisan db:seed --class=DemoSeeder
+php artisan serve --port=8001 --no-reload        # --no-reload keeps the clinic_demo setting
+```
+
+Demo accounts: `admin@clinic.test`, `doctor@clinic.test`, `doctor2@clinic.test`, `doctor3@clinic.test`,
+`reception@clinic.test`, `lab@clinic.test` — password `password`. "Today" is the day the seeder ran, so for a later demo
+use a new database name. To create a real first admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 in `.env` and run `php artisan db:seed`.
 
 Run a queue worker and the scheduler for notifications, nightly medication-course completion and backups:
