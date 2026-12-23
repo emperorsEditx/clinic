@@ -8,6 +8,7 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\AppointmentService;
+use App\Services\AuditLogger;
 use App\Services\VisitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,7 +65,8 @@ class AppointmentController extends Controller
     {
         $appointment = $this->appointments->create($request->validated(), $request->user());
 
-        return redirect()->route('appointments.show', $appointment)->with('success', "Appointment {$appointment->appointment_number} booked.");
+        return redirect()->route('appointments.show', $appointment)->with('success', "Appointment {$appointment->appointment_number} booked. Token {$appointment->tokenLabel()}.")
+            ->with('print_token', true);
     }
 
     public function show(Appointment $appointment): View
@@ -73,6 +75,26 @@ class AppointmentController extends Controller
         $appointment->load(['patient', 'doctor', 'visit']);
 
         return view('appointments.show', compact('appointment'));
+    }
+
+    /** Thermal token slip, sized for the paper roll chosen in Settings. */
+    public function token(Request $request, Appointment $appointment, AuditLogger $audit): View
+    {
+        $this->authorize('view', $appointment);
+        abort_unless($appointment->hasPrintableToken(), 404, 'There is no token to print for this appointment.');
+        $appointment->load(['patient', 'doctor']);
+        $audit->log('printed', $appointment, "Opened token slip {$appointment->tokenLabel()} for {$appointment->appointment_number}");
+
+        $papers = config('clinic.token_papers');
+        $paper = (string) settings('token_paper_width', '80');
+        $paper = isset($papers[$paper]) ? $paper : '80';
+
+        return view('appointments.token', [
+            'a' => $appointment,
+            'paper' => (int) $paper,
+            'printable' => (int) $papers[$paper],
+            'autoPrint' => $request->boolean('print'),
+        ]);
     }
 
     public function edit(Appointment $appointment): View
@@ -91,9 +113,13 @@ class AppointmentController extends Controller
 
     public function update(AppointmentRequest $request, Appointment $appointment): RedirectResponse
     {
+        $token = $appointment->token_number;
         $this->appointments->update($appointment, $request->validated(), $request->user());
+        $newToken = $appointment->token_number !== $token;
 
-        return redirect()->route('appointments.show', $appointment)->with('success', 'Appointment updated.');
+        return redirect()->route('appointments.show', $appointment)
+            ->with('success', 'Appointment updated.'.($newToken ? " New token {$appointment->tokenLabel()}." : ''))
+            ->with('print_token', $newToken);
     }
 
     public function status(Request $request, Appointment $appointment): RedirectResponse

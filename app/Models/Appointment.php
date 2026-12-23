@@ -18,6 +18,8 @@ class Appointment extends Model
     protected function casts(): array
     {
         return [
+            'doctor_id' => 'integer',
+            'token_number' => 'integer',
             'appointment_date' => 'date',
             'status' => AppointmentStatus::class,
             'checked_in_at' => 'datetime',
@@ -42,6 +44,18 @@ class Appointment extends Model
     public function scheduledAt(): Carbon
     {
         return $this->appointment_date->copy()->setTimeFromTimeString((string) $this->appointment_time);
+    }
+
+    /** Two digits at least ("07"), or null for appointments booked before tokens existed. */
+    public function tokenLabel(): ?string
+    {
+        return $this->token_number ? str_pad((string) $this->token_number, 2, '0', STR_PAD_LEFT) : null;
+    }
+
+    /** A slip is useful while the patient is still expected or waiting. */
+    public function hasPrintableToken(): bool
+    {
+        return $this->token_number !== null && ($this->isOpen() || $this->status === AppointmentStatus::CheckedIn);
     }
 
     public function isOpen(): bool

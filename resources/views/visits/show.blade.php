@@ -23,7 +23,7 @@
                         <dt>Patient</dt><dd><a href="{{ route('patients.show', $visit->patient) }}" class="font-medium text-brand-700 hover:underline">{{ $visit->patient->full_name }}</a> <span class="text-slate-500">{{ $visit->patient->patient_code }} · {{ $visit->patient->gender?->label() }}, {{ $visit->patient->currentAge() ?? '—' }}</span></dd>
                         <dt>Doctor</dt><dd>{{ $visit->doctor->displayName() }}</dd>
                         <dt>Arrived</dt><dd>{{ fmt_datetime($visit->visit_at) }}</dd>
-                        <dt>Appointment</dt><dd>@if($visit->appointment)<a href="{{ route('appointments.show', $visit->appointment) }}" class="text-brand-700 hover:underline">{{ $visit->appointment->appointment_number }}</a> · {{ $visit->appointment->appointment_type }}@else Walk-in / unscheduled @endif</dd>
+                        <dt>Appointment</dt><dd>@if($visit->appointment)<a href="{{ route('appointments.show', $visit->appointment) }}" class="text-brand-700 hover:underline">{{ $visit->appointment->appointment_number }}</a> · {{ $visit->appointment->appointment_type }}@if($visit->appointment->tokenLabel()) · Token {{ $visit->appointment->tokenLabel() }}@endif @else Walk-in / unscheduled @endif</dd>
                         <dt>Chief complaint</dt><dd>{{ $visit->chief_complaint ?? '—' }}</dd>
                         @if ($visit->notes)<dt>Front-desk notes</dt><dd class="whitespace-pre-line">{{ $visit->notes }}</dd>@endif
                         @if ($visit->completed_at)<dt>Completed</dt><dd>{{ fmt_datetime($visit->completed_at) }}</dd>@endif

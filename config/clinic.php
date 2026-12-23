@@ -25,6 +25,9 @@ return [
         'appointment_day_start' => '09:00',
         'appointment_day_end' => '17:00',
         'appointment_types' => "New Consultation\nFollow-up\nReview\nProcedure\nEmergency",
+        'token_paper_width' => '80',
+        'token_auto_print' => '1',
+        'token_footer' => 'Please wait for your token number to be called.',
         'timezone' => env('APP_TIMEZONE', 'UTC'),
         'date_format' => 'd M Y',
         'time_format' => 'h:i A',
@@ -37,6 +40,10 @@ return [
         'Y-m-d' => '2026-11-07',
         'd-m-Y' => '07-11-2026',
     ],
+
+    // Thermal rolls: paper => width that can safely be printed, in mm. Most 80 mm heads print 72 mm;
+    // 58 mm heads vary, so content stays within the narrowest common width.
+    'token_papers' => ['80' => 72, '58' => 48],
 
     'blood_groups' => ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
 

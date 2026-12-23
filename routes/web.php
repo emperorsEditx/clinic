@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
 
     // Appointments & visits
     Route::resource('appointments', AppointmentController::class)->except('destroy');
+    Route::get('appointments/{appointment}/token', [AppointmentController::class, 'token'])->name('appointments.token');
     Route::post('appointments/{appointment}/status', [AppointmentController::class, 'status'])->name('appointments.status');
     Route::post('appointments/{appointment}/check-in', [AppointmentController::class, 'checkIn'])->name('appointments.check-in');
 

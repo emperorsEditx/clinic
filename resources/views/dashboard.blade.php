@@ -47,7 +47,7 @@
                         <div class="overflow-x-auto"><table class="table"><thead><tr><th>Time</th><th>Patient</th><th>Doctor</th><th>Type</th><th>Status</th><th class="text-right no-print"></th></tr></thead><tbody>
                         @foreach ($sections['appointments'] as $a)
                             <tr>
-                                <td class="whitespace-nowrap tabular-nums">@unless($from->isSameDay($to)){{ fmt_date($a->appointment_date) }}<br>@endunless<span class="font-medium">{{ fmt_time($a->scheduledAt()) }}</span></td>
+                                <td class="whitespace-nowrap tabular-nums">@unless($from->isSameDay($to)){{ fmt_date($a->appointment_date) }}<br>@endunless<span class="font-medium">{{ fmt_time($a->scheduledAt()) }}</span>@if($a->tokenLabel())<div class="text-xs text-slate-500">Token {{ $a->tokenLabel() }}</div>@endif</td>
                                 <td><a href="{{ route('patients.show', $a->patient) }}" class="font-medium text-slate-900 hover:text-brand-700">{{ $a->patient->full_name }}</a><div class="text-xs text-slate-500">{{ $a->patient->patient_code }}</div></td>
                                 <td class="text-slate-600">{{ $a->doctor->name }}</td>
                                 <td class="text-slate-600">{{ $a->appointment_type }}</td>
@@ -76,7 +76,7 @@
                             @foreach ($sections['waiting'] as $v)
                                 <li class="flex items-center justify-between gap-3 px-5 py-3">
                                     <div class="min-w-0"><a href="{{ route('visits.show', $v) }}" class="font-medium text-slate-900 hover:text-brand-700">{{ $v->patient->full_name }}</a>
-                                        <p class="truncate text-xs text-slate-500">{{ $v->patient->patient_code }} · {{ $v->doctor->name }} · arrived {{ $v->visit_at->diffForHumans() }}@if($v->chief_complaint) · {{ $v->chief_complaint }}@endif</p></div>
+                                        <p class="truncate text-xs text-slate-500">@if($v->appointment?->tokenLabel())<span class="font-semibold text-slate-900">Token {{ $v->appointment->tokenLabel() }}</span> · @endif{{ $v->patient->patient_code }} · {{ $v->doctor->name }} · arrived {{ $v->visit_at->diffForHumans() }}@if($v->chief_complaint) · {{ $v->chief_complaint }}@endif</p></div>
                                     <div class="flex items-center gap-2"><x-badge :status="$v->status" />
                                         @if (auth()->user()->can('consult', $v) && $v->doctor_id === auth()->id())
                                             <form method="POST" action="{{ route('visits.consult', $v) }}">@csrf<button class="btn btn-primary btn-sm">{{ $v->status === \App\Enums\VisitStatus::InConsultation ? 'Continue' : 'Start' }} consultation</button></form>

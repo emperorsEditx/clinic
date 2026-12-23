@@ -46,7 +46,7 @@ class DashboardService
         if ($user->can('visits.view')) {
             $cards['completed_visits'] = ['label' => 'Completed Visits', 'value' => Visit::query()->tap($doctorScope)->where('status', VisitStatus::Completed->value)->whereBetween('visit_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])->count(), 'icon' => 'check', 'url' => route('visits.index', ['from' => $fromD, 'to' => $toD, 'status' => 'completed'])];
             $sections['recent_visits'] = Visit::query()->tap($doctorScope)->with(['patient:id,patient_code,full_name', 'doctor:id,name'])->latest('visit_at')->limit(6)->get();
-            $sections['waiting'] = Visit::query()->tap($doctorScope)->whereIn('status', [VisitStatus::Waiting->value, VisitStatus::InConsultation->value])->with(['patient:id,patient_code,full_name', 'doctor:id,name'])->oldest('visit_at')->limit(10)->get();
+            $sections['waiting'] = Visit::query()->tap($doctorScope)->whereIn('status', [VisitStatus::Waiting->value, VisitStatus::InConsultation->value])->with(['patient:id,patient_code,full_name', 'doctor:id,name', 'appointment:id,token_number'])->oldest('visit_at')->limit(10)->get();
         }
 
         if ($user->can('lab.view')) {

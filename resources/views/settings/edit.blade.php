@@ -63,6 +63,15 @@
         </section>
 
         <section class="card">
+            <div class="card-header"><h2 class="card-title">Token slip</h2></div>
+            <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-3">
+                <x-field name="token_paper_width" label="Thermal paper width" type="select" required :options="collect(config('clinic.token_papers'))->mapWithKeys(fn ($printable, $paper) => [$paper => $paper.' mm roll'])" :value="$s['token_paper_width']" :empty="false" />
+                <x-field name="token_auto_print" label="After booking" type="select" required :options="['1' => 'Open the print window', '0' => 'Only show the token']" :value="$s['token_auto_print']" :empty="false" />
+                <x-field name="token_footer" label="Footer line" :value="$s['token_footer']" maxlength="120" />
+            </div>
+        </section>
+
+        <section class="card">
             <div class="card-header"><h2 class="card-title">Regional</h2></div>
             <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-3">
                 <x-field name="timezone" label="Time zone" type="select" required :options="$zones" :value="$s['timezone']" :empty="false" />

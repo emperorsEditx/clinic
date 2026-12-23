@@ -17,16 +17,18 @@
             <x-empty icon="calendar" title="No appointments found">Adjust the date range or filters.</x-empty>
         @else
             <div class="overflow-x-auto"><table class="table">
-                <thead><tr><th>Date &amp; time</th><th>Patient</th><th>Doctor</th><th>Type / reason</th><th>Status</th><th class="text-right"><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Token</th><th>Date &amp; time</th><th>Patient</th><th>Doctor</th><th>Type / reason</th><th>Status</th><th class="text-right"><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                 @foreach ($appointments as $a)
                     <tr>
+                        <td class="font-semibold tabular-nums">{{ $a->tokenLabel() ?? '—' }}</td>
                         <td class="whitespace-nowrap"><a href="{{ route('appointments.show', $a) }}" class="font-medium hover:text-brand-700">{{ fmt_date($a->appointment_date) }}</a><div class="text-xs tabular-nums text-slate-500">{{ fmt_time($a->scheduledAt()) }} · <span class="font-mono">{{ $a->appointment_number }}</span></div></td>
                         <td><a href="{{ route('patients.show', $a->patient) }}" class="font-medium text-slate-900 hover:text-brand-700">{{ $a->patient->full_name }}</a><div class="text-xs text-slate-500">{{ $a->patient->patient_code }}{{ $a->patient->phone ? ' · '.$a->patient->phone : '' }}</div></td>
                         <td class="text-slate-600">{{ $a->doctor->name }}</td>
                         <td class="text-slate-600">{{ $a->appointment_type }}@if($a->reason)<div class="text-xs text-slate-500">{{ $a->reason }}</div>@endif</td>
                         <td><x-badge :status="$a->status" /></td>
                         <td class="whitespace-nowrap text-right">
+                            @if ($a->hasPrintableToken())<a href="{{ route('appointments.token', [$a, 'print' => 1]) }}" target="_blank" class="btn btn-ghost btn-sm" aria-label="Print token {{ $a->tokenLabel() }}"><x-icon name="printer" /></a>@endif
                             @can('checkIn', $a)
                                 <form method="POST" action="{{ route('appointments.check-in', $a) }}" class="inline">@csrf<button class="btn btn-secondary btn-sm">Check in</button></form>
                             @endcan

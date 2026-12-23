@@ -20,6 +20,7 @@ class AppointmentService
         return DB::transaction(function () use ($data, $by) {
             $appointment = new Appointment($data);
             $appointment->appointment_number = $this->sequences->code('appointment', 'APT');
+            $appointment->token_number = $this->sequences->dailyToken($appointment->doctor_id, $appointment->appointment_date->toDateString());
             $appointment->status = AppointmentStatus::Scheduled;
             $appointment->created_by = $by->id;
             $appointment->updated_by = $by->id;
@@ -40,7 +41,13 @@ class AppointmentService
 
         return DB::transaction(function () use ($appointment, $data, $by) {
             $original = $appointment->getOriginal();
+            $queue = fn () => $appointment->doctor_id.'|'.$appointment->appointment_date->toDateString();
+            $before = $queue();
             $appointment->fill($data);
+            if ($appointment->token_number === null || $queue() !== $before) {
+                // A different doctor or day is a different queue; changing only the time keeps the token.
+                $appointment->token_number = $this->sequences->dailyToken($appointment->doctor_id, $appointment->appointment_date->toDateString());
+            }
             $appointment->updated_by = $by->id;
             $appointment->save();
             $this->audit->updated($appointment, $original, 'Updated appointment');

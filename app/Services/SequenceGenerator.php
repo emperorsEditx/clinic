@@ -45,6 +45,12 @@ class SequenceGenerator
         return sprintf('%s-%s-%s', $prefix, $year, str_pad((string) $this->next($name, $year), $pad, '0', STR_PAD_LEFT));
     }
 
+    /** Next queue number for a doctor on a day: 1, 2, 3... Numbers of cancelled or moved appointments are not reused. */
+    public function dailyToken(int $doctorId, string $date): int
+    {
+        return $this->next('token-'.$doctorId, $date);
+    }
+
     /**
      * Patient IDs follow the configurable format, e.g. "{PREFIX}-{YEAR}-{SEQ}" => PAT-2026-00001.
      * The counter resets yearly only when the format contains {YEAR}.
