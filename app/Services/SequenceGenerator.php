@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The counter is incremented with a single atomic UPDATE before it is read. That UPDATE takes the
  * row lock on MySQL and the database write lock on SQLite (where SELECT ... FOR UPDATE is a no-op),
- * so two writers can never read the same value on either driver.
+ * so two writers can never read the same value on either driver. increment() quotes the column name,
+ * which matters because LAST_VALUE is a reserved word in MySQL 8.
  */
 class SequenceGenerator
 {
@@ -22,20 +23,14 @@ class SequenceGenerator
         return DB::transaction(function () use ($name, $period) {
             $query = fn () => DB::table('document_sequences')->where('name', $name)->where('period', $period);
 
-            $updated = $query()->update([
-                'last_value' => DB::raw('last_value + 1'),
-                'updated_at' => now(),
-            ]);
+            $updated = $query()->increment('last_value', 1, ['updated_at' => now()]);
 
             if ($updated === 0) {
                 DB::table('document_sequences')->insertOrIgnore([
                     'name' => $name, 'period' => $period, 'last_value' => 0,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-                $query()->update([
-                    'last_value' => DB::raw('last_value + 1'),
-                    'updated_at' => now(),
-                ]);
+                $query()->increment('last_value', 1, ['updated_at' => now()]);
             }
 
             return (int) $query()->value('last_value');
