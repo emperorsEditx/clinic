@@ -84,4 +84,8 @@
             </form>
         </x-modal>
     @endcan
+
+    @if (session('print_prescription') === $rx->id && ! $rx->isDraft())
+        <x-prescription-preview :rx="$rx" />
+    @endif
 </x-layouts.app>

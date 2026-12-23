@@ -88,9 +88,15 @@ class ConsultationController extends Controller
         $complete = $request->input('action') === 'complete';
         $this->consultations->save($consultation, $request->validated(), $request->user(), $complete);
 
-        return $complete
-            ? redirect()->route('consultations.show', $consultation)->with('success', 'Consultation completed.'.($consultation->prescriptions()->where('status', 'finalized')->exists() ? ' Prescription finalised.' : ''))
-            : redirect()->route('consultations.edit', $consultation)->with('success', 'Draft saved.');
+        if (! $complete) {
+            return redirect()->route('consultations.edit', $consultation)->with('success', 'Draft saved.');
+        }
+
+        $rx = $consultation->prescriptions()->where('status', 'finalized')->latest('id')->first();
+
+        return redirect()->route('consultations.show', $consultation)
+            ->with('success', 'Consultation completed.'.($rx ? ' Prescription finalised.' : ''))
+            ->with('print_prescription', $rx?->id);
     }
 
     public function amendForm(Consultation $consultation): View

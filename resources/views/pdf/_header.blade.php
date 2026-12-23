@@ -13,5 +13,6 @@
     <td class="right" style="width: 38%">
         <p style="font-size: 13px; font-weight: bold">{{ $docTitle }}</p>
         @isset($docSubtitle)<p class="small muted">{{ $docSubtitle }}</p>@endisset
+        @foreach ($docMeta ?? [] as $line)<p class="small muted">{{ $line }}</p>@endforeach
     </td>
 </tr></table>

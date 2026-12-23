@@ -15,7 +15,7 @@ class PdfService
 
     public function prescription(Prescription $rx, bool $download = false): Response
     {
-        $rx->load(['patient', 'doctor', 'items', 'consultation:id,diagnosis', 'repeatOf:id,prescription_number', 'previousVersion:id,prescription_number']);
+        $rx->load(['patient', 'doctor', 'items', 'consultation.vitals', 'consultation.laboratoryRequests', 'visit.appointment', 'repeatOf:id,prescription_number', 'previousVersion:id,prescription_number']);
         $this->audit->log('printed', $rx, 'Generated prescription PDF '.$rx->prescription_number);
 
         $pdf = Pdf::loadView('pdf.prescription', ['rx' => $rx, 'branding' => $this->branding()])->setPaper('a4');

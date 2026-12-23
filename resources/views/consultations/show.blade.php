@@ -62,4 +62,8 @@
             @endforelse
         </section>
     </div>
+
+    @if ($ready = $rxList->firstWhere('id', session('print_prescription')))
+        <x-prescription-preview :rx="$ready" />
+    @endif
 </x-layouts.app>

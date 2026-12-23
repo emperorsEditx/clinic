@@ -90,7 +90,7 @@ class PrescriptionController extends Controller
         });
 
         return $request->boolean('finalize')
-            ? redirect()->route('prescriptions.show', $prescription)->with('success', 'Prescription finalised.')
+            ? redirect()->route('prescriptions.show', $prescription)->with('success', 'Prescription finalised.')->with('print_prescription', $prescription->id)
             : back()->with('success', 'Draft saved.');
     }
 
@@ -164,7 +164,7 @@ class PrescriptionController extends Controller
             return $this->prescriptions->repeat($source, $consultation->fresh(), $items, $data['reason'], $doctor, finalize: true);
         });
 
-        return redirect()->route('prescriptions.show', $rx)->with('success', "Repeat prescription {$rx->prescription_number} authorised.");
+        return redirect()->route('prescriptions.show', $rx)->with('success', "Repeat prescription {$rx->prescription_number} authorised.")->with('print_prescription', $rx->id);
     }
 
     public function saveTemplate(Request $request, Prescription $prescription): RedirectResponse
