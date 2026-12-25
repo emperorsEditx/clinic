@@ -66,6 +66,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Extra mysqldump options for spatie/laravel-backup (set in the Docker image).
+            'dump' => array_filter(['add_extra_option' => env('DB_DUMP_OPTIONS')]),
         ],
 
         'mariadb' => [

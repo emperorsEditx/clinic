@@ -38,7 +38,7 @@ services:
         aliases: [clinic-app]
       database:
     healthcheck:
-      test: ["CMD", "healthcheck-fpm"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/up"]
       interval: 30s
       timeout: 5s
       retries: 3

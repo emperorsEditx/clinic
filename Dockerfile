@@ -39,10 +39,12 @@ RUN install-php-extensions gd intl bcmath \
     && apt-get install -y --no-install-recommends mariadb-client \
     && rm -rf /var/lib/apt/lists/*
 
+# DB_DUMP_OPTIONS: MySQL's default certificate is self-signed, and the clinic user has no PROCESS privilege.
 ENV PHP_OPCACHE_ENABLE=1 \
     PHP_UPLOAD_MAX_FILE_SIZE=12M \
     PHP_POST_MAX_SIZE=14M \
     PHP_MEMORY_LIMIT=256M \
+    DB_DUMP_OPTIONS="--skip-ssl-verify-server-cert --no-tablespaces" \
     AUTORUN_ENABLED=true \
     AUTORUN_LARAVEL_MIGRATION=false \
     AUTORUN_LARAVEL_STORAGE_LINK=true
