@@ -12,14 +12,13 @@ instead of failing.
 
 ## 1. One-time VPS setup
 
-The stack expects the shared services you already run in Docker (one MySQL, one SSL reverse proxy) to be on a
-common Docker network.
+The stack expects the shared services you already run in Docker: an SSL reverse proxy on the `DOCKER_NETWORK`
+network (default `proxy`) and MySQL on the `DB_DOCKER_NETWORK` network (default `db`).
 
 ```bash
-# Shared network (skip if it exists — use its name for DOCKER_NETWORK)
-docker network create web
-docker network connect web <your-mysql-container>
-docker network connect web <your-proxy-container>
+# Networks (skip any that exist)
+docker network create proxy && docker network connect proxy <your-proxy-container>
+docker network create db && docker network connect db <your-mysql-container>
 
 # Database and user in the shared MySQL
 docker exec -it <your-mysql-container> mysql -uroot -p -e "
@@ -36,7 +35,7 @@ nano .env && chmod 600 .env
 
 Generate `APP_KEY` with `php artisan key:generate --show` on any machine with the project, or
 `docker run --rm ghcr.io/<owner>/clinic:latest php artisan key:generate --show` after the first image build.
-Set `DB_HOST` to the MySQL container name on the shared network.
+Set `DB_HOST` to the MySQL container name on the `db` network.
 
 Create a deploy key for GitHub Actions:
 
@@ -71,7 +70,9 @@ The app container listens on **8080** and is reachable as `clinic-app:8080` on t
 
 - **nginx-proxy + acme-companion**: nothing to do — set `CLINIC_DOMAIN` in `.env`; the container already
   publishes `VIRTUAL_HOST`, `VIRTUAL_PORT=8080` and `LETSENCRYPT_HOST`.
-- **Nginx Proxy Manager / Traefik / Caddy in Docker**: proxy the domain to `http://clinic-app:8080`.
+- **Traefik**: nothing to do — set `CLINIC_DOMAIN` in `.env`. The labels rely on Traefik's `websecure` entrypoint having a
+  default certificate resolver.
+- **Nginx Proxy Manager / Caddy in Docker**: proxy the domain to `http://clinic-app:8080`.
 - **Host Nginx**: `proxy_pass http://127.0.0.1:8090;` with `proxy_set_header Host $host; X-Forwarded-For; X-Forwarded-Proto $scheme;`
   and `client_max_body_size 12m;` for lab report uploads.
 

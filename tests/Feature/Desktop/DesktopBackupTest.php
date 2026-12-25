@@ -41,7 +41,7 @@ class DesktopBackupTest extends TestCase
         File::ensureDirectoryExists($this->files.DIRECTORY_SEPARATOR.'private');
         touch($this->work.DIRECTORY_SEPARATOR.'clinic.sqlite');
 
-        config(['clinic.desktop' => true, 'database.connections.sqlite.database' => $this->work.DIRECTORY_SEPARATOR.'clinic.sqlite']);
+        config(['clinic.desktop' => true, 'database.default' => 'sqlite', 'database.connections.sqlite.database' => $this->work.DIRECTORY_SEPARATOR.'clinic.sqlite']);
         DB::purge('sqlite');
         Artisan::call('migrate:fresh');
         $this->seedRoles();

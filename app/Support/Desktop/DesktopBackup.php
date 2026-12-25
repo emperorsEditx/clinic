@@ -4,6 +4,7 @@ namespace App\Support\Desktop;
 
 use App\Support\Settings;
 use FilesystemIterator;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -375,7 +376,7 @@ class DesktopBackup
         return rtrim($this->filesRoot ?? storage_path('app'), '\\/');
     }
 
-    private function db(): \Illuminate\Database\Connection
+    private function db(): Connection
     {
         $connection = DB::connection($this->connection);
         if ($connection->getDriverName() !== 'sqlite') {

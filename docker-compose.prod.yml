@@ -1,6 +1,6 @@
 # Production stack for the VPS. Copied to $DEPLOY_PATH by the GitHub Actions deploy job.
 # Reads Laravel settings from ./.env (same directory). The shared MySQL server and the
-# SSL reverse proxy live outside this file, on the external Docker network below.
+# SSL reverse proxy live outside this file, on the external Docker networks below.
 
 x-app: &app
   image: ${CLINIC_IMAGE:-ghcr.io/emperorseditx/clinic}:${IMAGE_TAG:-latest}
@@ -12,6 +12,7 @@ x-app: &app
     - clinic-backups:/var/www/html/storage/backups
   networks:
     - shared
+    - database
 
 services:
   app:
@@ -23,11 +24,19 @@ services:
       VIRTUAL_HOST: ${CLINIC_DOMAIN:-}
       VIRTUAL_PORT: "8080"
       LETSENCRYPT_HOST: ${CLINIC_DOMAIN:-}
+    # For Traefik (ignored by other proxies). HTTPS and certificates come from its entrypoint defaults.
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${DOCKER_NETWORK:-proxy}
+      traefik.http.routers.clinic.rule: "Host(`${CLINIC_DOMAIN:-clinic.localhost}`)"
+      traefik.http.routers.clinic.service: clinic
+      traefik.http.services.clinic.loadbalancer.server.port: "8080"
     ports:
       - "127.0.0.1:${APP_PORT:-8090}:8080"   # for a host-level proxy (nginx/Caddy) — not exposed publicly
     networks:
       shared:
         aliases: [clinic-app]
+      database:
     healthcheck:
       test: ["CMD", "healthcheck-fpm"]
       interval: 30s
@@ -64,5 +73,8 @@ volumes:
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:-web}
+    name: ${DOCKER_NETWORK:-proxy}
+    external: true
+  database:
+    name: ${DB_DOCKER_NETWORK:-db}
     external: true

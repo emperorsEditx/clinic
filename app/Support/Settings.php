@@ -15,6 +15,7 @@ use Throwable;
 class Settings
 {
     private const CACHE_KEY = 'clinic_settings.all';
+
     private const DEFAULT_LOGO = 'assets/images/silver-line-logo.jpeg';
 
     /** @var array<string, mixed>|null */

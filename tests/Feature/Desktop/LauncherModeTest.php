@@ -51,6 +51,7 @@ class LauncherModeTest extends TestCase
             'clinic.desktop_mode' => 'launcher',
             'clinic.launcher.data_path' => $this->data,
             'clinic.launcher.token' => $this->token,
+            'database.default' => 'sqlite',
             'database.connections.sqlite.database' => $this->data.DIRECTORY_SEPARATOR.'clinic.sqlite',
         ]);
         DB::purge('sqlite');
